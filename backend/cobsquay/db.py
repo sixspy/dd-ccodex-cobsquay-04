@@ -26,6 +26,8 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # 高压轮询/并发裁定下，写事务排队等待而不是立刻 database is locked
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
@@ -124,7 +126,63 @@ CREATE TABLE IF NOT EXISTS hoist_audit (
     actor TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 刀4 cobsquay-04：填充回绕确认窗案件（唯一 canonical 口径的状态源）。
+-- 一个样本一行；state 机：awaiting_arrival(仅内存) -> held ->
+-- adjudicated_legal | rejected。window_added 只统计未回绕合法吊具段。
+CREATE TABLE IF NOT EXISTS wrap_window_cases (
+    case_id TEXT PRIMARY KEY,
+    cut_id INTEGER NOT NULL DEFAULT 4,
+    sample_id TEXT NOT NULL,
+    berth_id INTEGER NOT NULL REFERENCES berths(id),
+    lane TEXT NOT NULL,
+    policy TEXT NOT NULL,
+    reading TEXT NOT NULL,
+    claim_value INTEGER,
+    claim_signed INTEGER,
+    buffer_len INTEGER,
+    mismatch INTEGER NOT NULL DEFAULT 1,
+    analysis_json TEXT NOT NULL,
+    stream_hex TEXT NOT NULL,
+    legal_segment_hex TEXT,
+    legal_payload_hex TEXT,
+    state TEXT NOT NULL DEFAULT 'held',
+    window_added INTEGER NOT NULL DEFAULT 0,
+    formal_entry_id INTEGER,
+    refuse_id INTEGER,
+    baseline_formal_count INTEGER NOT NULL DEFAULT 0,
+    created_by TEXT NOT NULL DEFAULT 'wrap-probe',
+    arrived_at TEXT NOT NULL DEFAULT (datetime('now')),
+    adjudicated_at TEXT,
+    adjudicator TEXT,
+    adjudication_note TEXT
+);
 """
+
+
+def _ensure_refuse_draft_columns(conn: sqlite3.Connection) -> None:
+    """刀4 乙路径：拒帧廊支持「回绕草稿」状态与案件关联（幂等迁移）。"""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(refuse_frames)").fetchall()}
+    if "status" not in cols:
+        conn.execute(
+            "ALTER TABLE refuse_frames ADD COLUMN status TEXT NOT NULL DEFAULT 'closed'"
+        )
+    if "case_id" not in cols:
+        conn.execute("ALTER TABLE refuse_frames ADD COLUMN case_id TEXT")
+    if "draft_key" not in cols:
+        conn.execute("ALTER TABLE refuse_frames ADD COLUMN draft_key TEXT")
+    if "legal_hex" not in cols:
+        conn.execute("ALTER TABLE refuse_frames ADD COLUMN legal_hex TEXT")
+    # 同一回绕样本的草稿只允许一条；普通 UNIQUE 索引下多个 NULL 互不冲突，
+    # 种子/历史行 draft_key 为 NULL 不受影响，UPSERT 可按 draft_key 去重。
+    conn.execute("DROP INDEX IF EXISTS ux_refuse_draft_key")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_refuse_draft_key "
+        "ON refuse_frames(draft_key)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_wrap_cases_state ON wrap_window_cases(state)"
+    )
 
 
 def migrate(conn: sqlite3.Connection | None = None) -> None:
@@ -133,6 +191,7 @@ def migrate(conn: sqlite3.Connection | None = None) -> None:
         conn = connect()
     assert conn is not None
     conn.executescript(SCHEMA)
+    _ensure_refuse_draft_columns(conn)
     if own:
         conn.commit()
         conn.close()

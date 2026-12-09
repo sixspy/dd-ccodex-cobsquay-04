@@ -13,7 +13,8 @@ class RefuseService:
         with db.transaction() as conn:
             rows = conn.execute(
                 """
-                SELECT id, source, frame_hex, reason_code, reason_text, created_at
+                SELECT id, source, frame_hex, reason_code, reason_text, created_at,
+                       status, case_id, draft_key, legal_hex
                 FROM refuse_frames ORDER BY id DESC LIMIT ?
                 """,
                 (limit,),
@@ -21,16 +22,24 @@ class RefuseService:
         out = []
         for r in rows:
             item = dict(r)
-            item["display_status"] = self._display_status(item["reason_code"])
+            item["display_status"] = self._display_status(item["reason_code"], item.get("status"))
             out.append(item)
         return out
 
-    def _display_status(self, code: str) -> str:
+    def _display_status(self, code: str, status: str | None = None) -> str:
+        # 刀4 乙路径草稿生命周期优先于原因码的默认文案
+        if status == "draft":
+            return "回绕草稿·待裁定"
+        if status == "adjudicated_legal":
+            return "已裁定·保留合法段"
+        if status == "rejected":
+            return "已驳回"
         mapping = {
             "decode_fail": "拒收",
             "missing_end": "缺END",
             "esc_truncated": "ESC半截",
             "tail_garbage": "尾垃圾",
+            "stuff_wrap_reverse_length": "填充回绕",
         }
         return mapping.get(code, "拒收")
 

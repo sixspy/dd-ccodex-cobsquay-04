@@ -98,5 +98,26 @@
     cutProbe(id, body) {
       return request("/api/cuts/" + id + "/probe", { method: "POST", body: body || {} });
     },
+    wrapPolicy() {
+      return request("/api/wrap/policy");
+    },
+    wrapBudget() {
+      return request("/api/wrap/budget");
+    },
+    wrapCases() {
+      return request("/api/wrap/cases");
+    },
+    wrapCase(caseId) {
+      return request("/api/wrap/cases/" + encodeURIComponent(caseId));
+    },
+    wrapArrive(body) {
+      return request("/api/wrap/arrive", { method: "POST", body: body || {} });
+    },
+    wrapPoll(body) {
+      return request("/api/wrap/poll", { method: "POST", body: body || {} });
+    },
+    wrapAdjudicate(body) {
+      return request("/api/wrap/adjudicate", { method: "POST", body: body || {} });
+    },
   };
 })();

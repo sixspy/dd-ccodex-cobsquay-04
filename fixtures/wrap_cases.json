@@ -1,0 +1,43 @@
+{
+  "policy": "B_draft_adjudicate",
+  "policy_label": "乙路径 · 回绕段入拒帧廊草稿，裁定后仅保留未回绕合法吊具段（单选口径）",
+  "generated_by": "scripts/build_wrap_fixture.py",
+  "cases": [
+    {
+      "case_id": "QY-STUFF-WRAP-04",
+      "cut_id": 4,
+      "title": "北岸干线 · 填充字节数回绕声称反向长度",
+      "berth_id": 1,
+      "lane": "北岸干线",
+      "berth_code": "B-A1",
+      "hoist_label": "HOIST-QY-04",
+      "frame_version_id": 1,
+      "stream_format": "QY-FW-1",
+      "stream_hex": "51590104010108ff19c00c484f4953542d51592d303400c0dbdddbdddbddffffc000",
+      "description": "填充字节计数器绕回，声称字节 FF 被读成反向长度 -1 / 正向 255，与 25 字节缓冲对不上；回绕部分不是新吊具数据，缓冲前缀的合法 COBS+SLIP 帧是裁定后唯一可保留段。",
+      "oracle": {
+        "claim_raw_hex": "ff",
+        "claim_u8": 255,
+        "claim_i8": -1,
+        "claim_direction": "backward",
+        "buffer_len": 25,
+        "legal_frame_hex": "c00c484f4953542d51592d303400c0",
+        "legal_payload_hex": "484f4953542d51592d3034",
+        "legal_payload_text": "HOIST-QY-04",
+        "wrap_tail_len": 10,
+        "reading": "wrap_reverse_length",
+        "arrival": {
+          "state": "held",
+          "window_added": 0,
+          "formal_delta": 0
+        },
+        "after_retain": {
+          "state": "adjudicated_legal",
+          "window_added": 1,
+          "formal_delta": 1,
+          "retained_segments": 1
+        }
+      }
+    }
+  ]
+}

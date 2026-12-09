@@ -12,6 +12,10 @@ REASONS: dict[str, dict[str, str]] = {
     "tail_garbage": {"label": "帧尾垃圾", "severity": "medium"},
     "empty_frame": {"label": "空帧", "severity": "low"},
     "bad_hex": {"label": "十六进制非法", "severity": "low"},
+    "stuff_wrap_reverse_length": {
+        "label": "填充回绕反向长度",
+        "severity": "high",
+    },
 }
 
 

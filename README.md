@@ -39,6 +39,14 @@ pytest -q
 python scripts/count_loc.py
 ```
 
+## cobsquay-04 · 刀4 填充回绕（已落地）
+
+第 4 刀「填充回绕」已按单选乙路径实现端到端闭环：回绕声称（样本 `QY-STUFF-WRAP-04`，
+`FF` 读成反向长度 -1 / 正向 255，与 25B 缓冲对不上）到达即确认窗与正式册双零，
+回绕段进拒帧廊草稿；裁定后仅把未回绕的合法 COBS+SLIP 吊具段保留一次，三处表面同源一致，
+高压轮询拒并 p99 预算 100ms。详见 [COBSQUAY-04.md](./COBSQUAY-04.md)，
+验收脚本：`python scripts/wrap_live_check.py`、`python scripts/wrap_pressure.py`。
+
 ## 环境变量
 
 | 变量 | 默认 | 说明 |
